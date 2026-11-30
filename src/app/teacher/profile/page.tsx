@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { getSubjectNames } from "@/lib/queries";
+import { getBrokenImageUrlReason, resolveAvatarUrl } from "@/lib/avatars";
 import ProfileBuilder, { type ProfileData } from "@/components/teacher/ProfileBuilder";
 
 export const dynamic = "force-dynamic";
@@ -16,14 +17,23 @@ export default async function TeacherProfilePage() {
     getSubjectNames(),
   ]);
 
+  const rawPhoto = profile?.photoUrl ?? "";
+  const hasUploadedPhoto = rawPhoto.startsWith("data:image/");
+  const photoBrokenReason =
+    rawPhoto && !hasUploadedPhoto ? getBrokenImageUrlReason(rawPhoto) : null;
+
   const data: ProfileData = {
+    name: user.name ?? "Tutor",
     bio: profile?.bio ?? "",
     qualifications: profile?.qualifications ?? "",
     experienceYears: profile?.experienceYears ?? null,
     hourlyRate: profile?.hourlyRate ?? null,
     mode: profile?.mode ?? null,
     location: profile?.location ?? "",
-    photoUrl: profile?.photoUrl ?? "",
+    photoUrl: hasUploadedPhoto || photoBrokenReason ? "" : rawPhoto,
+    avatarPreviewUrl: resolveAvatarUrl(user.id, profile?.photoUrl, user.image),
+    hasUploadedPhoto,
+    photoBrokenReason,
     videoUrl: profile?.videoUrl ?? "",
     responseTime: profile?.responseTime ?? "",
     subjects: profile?.subjects.map((s) => s.name) ?? [],

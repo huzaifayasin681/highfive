@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { resolveAvatarUrl } from "@/lib/avatars";
 import type { Tutor } from "@/types";
 
 // Shape returned by Prisma when a teacher's user + profile + subjects are loaded.
@@ -26,10 +27,6 @@ type TeacherRow = {
   } | null;
 };
 
-function fallbackAvatar(id: string) {
-  return `https://i.pravatar.cc/150?u=${id}`;
-}
-
 /** Maps a DB teacher (user + profile) into the `Tutor` view the UI components use. */
 export function mapTeacher(row: TeacherRow): Tutor {
   const p = row.teacherProfile;
@@ -38,7 +35,7 @@ export function mapTeacher(row: TeacherRow): Tutor {
     id: row.id, // the User id — used as the contact/review target
     name: row.name,
     phone: row.phone,
-    avatar: p?.photoUrl || row.image || fallbackAvatar(row.id),
+    avatar: resolveAvatarUrl(row.id, p?.photoUrl, row.image),
     subjects: p?.subjects.map((s) => s.name) ?? [],
     qualifications: p?.qualifications
       ? p.qualifications.split("\n").filter(Boolean)

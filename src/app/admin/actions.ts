@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth-helpers";
 import { logAudit } from "@/lib/admin";
+import { ALLOWED_IMAGE_MIME_TYPES, MAX_PHOTO_BYTES } from "@/lib/avatars";
 
 // ── Users ────────────────────────────────────────────────────────────────
 import { redirect } from "next/navigation";
@@ -22,8 +23,32 @@ export async function adminUpdateUser(formData: FormData): Promise<void> {
     where: { id },
     data: { name, email, phone: phone || null, role },
   });
-  
+
+  const photoFile = formData.get("photo") as File | null;
+  const removePhoto = String(formData.get("removePhoto") ?? "") === "true";
+
+  if (photoFile && photoFile.size > 0) {
+    const mimeType = (photoFile.type || "").toLowerCase();
+    if (photoFile.size <= MAX_PHOTO_BYTES && ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
+      const buffer = Buffer.from(await photoFile.arrayBuffer());
+      const photoDataUri = `data:${mimeType};base64,${buffer.toString("base64")}`;
+      await prisma.teacherProfile.upsert({
+        where: { userId: id },
+        update: { photoUrl: photoDataUri },
+        create: { userId: id, photoUrl: photoDataUri },
+      });
+    }
+  } else if (removePhoto) {
+    await prisma.teacherProfile.updateMany({
+      where: { userId: id },
+      data: { photoUrl: null },
+    });
+  }
+
   await logAudit(admin.id, "USER_EDITED", "User", id);
+  revalidatePath("/");
+  revalidatePath("/search");
+  revalidatePath(`/tutors/${id}`);
   revalidatePath("/admin/users");
   redirect("/admin/users");
 }

@@ -17,6 +17,12 @@ import { hasUnlockedTutor, PRICES } from "@/lib/payments";
 import { SITE_URL } from "@/lib/seo";
 import ContactWidget from "@/components/tutor/ContactWidget";
 import ReviewSection from "@/components/tutor/ReviewSection";
+import TutorAvatar from "@/components/ui/TutorAvatar";
+
+function absoluteAvatarUrl(avatar?: string): string | undefined {
+  if (!avatar) return undefined;
+  return avatar.startsWith("/") ? `${SITE_URL}${avatar}` : avatar;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +50,7 @@ export async function generateMetadata({
       title,
       description,
       url: `${SITE_URL}/tutors/${id}`,
-      images: tutor.avatar ? [tutor.avatar] : undefined,
+      images: absoluteAvatarUrl(tutor.avatar) ? [absoluteAvatarUrl(tutor.avatar)!] : undefined,
     },
   };
 }
@@ -97,7 +103,7 @@ export default async function TutorProfilePage({
     "@context": "https://schema.org",
     "@type": "Person",
     name: tutor.name,
-    image: tutor.avatar || undefined,
+    image: absoluteAvatarUrl(tutor.avatar),
     jobTitle: tutor.subjects.length ? `${tutor.subjects[0]} Tutor` : "Tutor",
     description: tutor.bio || undefined,
     url: `${SITE_URL}/tutors/${tutor.id}`,
@@ -133,11 +139,11 @@ export default async function TutorProfilePage({
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8">
               <div className="flex flex-col sm:flex-row gap-6 items-start mb-6">
                 <div className="relative flex-shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={tutor.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(tutor.name)}&background=random&size=200`}
-                    alt={tutor.name}
-                    className="w-28 h-28 rounded-2xl border-4 border-white shadow-lg object-cover"
+                  <TutorAvatar
+                    src={tutor.avatar}
+                    name={tutor.name}
+                    className="w-28 h-28 rounded-2xl border-4 border-white shadow-lg"
+                    textClassName="text-3xl"
                   />
                   {tutor.status === "approved" && (
                     <div className="absolute -bottom-2 -right-2 bg-success-green rounded-full p-1 shadow">

@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { updateTeacherProfile, type ActionState } from "@/app/teacher/actions";
+import TutorAvatar from "@/components/ui/TutorAvatar";
 
 const MIN_BIO = 100;
 
 export type ProfileData = {
+  name: string;
   bio: string;
   qualifications: string;
   experienceYears: number | null;
@@ -13,6 +15,9 @@ export type ProfileData = {
   mode: string | null;
   location: string;
   photoUrl: string;
+  avatarPreviewUrl: string;
+  hasUploadedPhoto: boolean;
+  photoBrokenReason: string | null;
   videoUrl: string;
   responseTime: string;
   subjects: string[];
@@ -31,6 +36,25 @@ export default function ProfileBuilder({
   );
   const [bioLen, setBioLen] = useState(data.bio.length);
   const [selected, setSelected] = useState<Set<string>>(new Set(data.subjects));
+  const [localPhotoPreview, setLocalPhotoPreview] = useState<string | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (localPhotoPreview) URL.revokeObjectURL(localPhotoPreview);
+    };
+  }, [localPhotoPreview]);
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (localPhotoPreview) URL.revokeObjectURL(localPhotoPreview);
+    if (file) {
+      setLocalPhotoPreview(URL.createObjectURL(file));
+      setRemovePhoto(false);
+    } else {
+      setLocalPhotoPreview(null);
+    }
+  };
 
   const toggle = (name: string) => {
     setSelected((prev) => {
@@ -41,6 +65,8 @@ export default function ProfileBuilder({
     });
   };
 
+  const previewSrc = localPhotoPreview ?? (removePhoto ? "" : data.avatarPreviewUrl);
+
   return (
     <form action={formAction} className="space-y-6">
       {/* Subjects as hidden inputs reflecting the selected set */}
@@ -49,7 +75,79 @@ export default function ProfileBuilder({
       ))}
 
       <Card title="Photo & basics">
-        <Field label="Profile photo URL" name="photoUrl" type="url" defaultValue={data.photoUrl} placeholder="https://…" />
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-2">Profile Photo</label>
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-4">
+            <TutorAvatar
+              src={previewSrc}
+              name={data.name}
+              className="w-20 h-20 rounded-2xl border-2 border-slate-100 shadow-sm flex-shrink-0"
+              textClassName="text-xl"
+            />
+            <div className="space-y-1 text-xs text-slate-500">
+              {data.hasUploadedPhoto && !localPhotoPreview && !removePhoto && (
+                <p className="text-emerald-600 font-medium flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  Uploaded photo active
+                </p>
+              )}
+              {data.photoBrokenReason && !localPhotoPreview && !removePhoto && (
+                <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-medium">
+                  Your previous photo link is broken: {data.photoBrokenReason}
+                </p>
+              )}
+              <p>Upload a clear headshot (JPG, PNG, or WebP, max 2MB).</p>
+              {(data.hasUploadedPhoto || data.photoUrl || data.photoBrokenReason) && !localPhotoPreview && (
+                <label className="inline-flex items-center gap-2 pt-1 text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="removePhoto"
+                    value="true"
+                    checked={removePhoto}
+                    onChange={(e) => setRemovePhoto(e.target.checked)}
+                    className="rounded border-slate-300 text-highfive-blue focus:ring-highfive-blue"
+                  />
+                  Remove current photo
+                </label>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-4 p-4 border border-slate-100 rounded-xl bg-slate-50/50">
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">
+                Option 1: Upload Photo (Recommended, Max 2MB)
+              </label>
+              <input
+                name="photo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                onChange={handlePhotoChange}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-highfive-blue text-sm bg-white file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-highfive-blue hover:file:bg-emerald-100 cursor-pointer"
+              />
+            </div>
+
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-slate-200" />
+              <span className="flex-shrink-0 mx-4 text-slate-400 text-xs font-semibold uppercase">Or</span>
+              <div className="flex-grow border-t border-slate-200" />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">
+                Option 2: Direct Image URL (Optional)
+              </label>
+              <input
+                name="photoUrl"
+                type="url"
+                defaultValue={data.photoUrl}
+                placeholder="https://example.com/photo.jpg"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-highfive-blue text-sm bg-white"
+              />
+            </div>
+          </div>
+        </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1.5">Intro Video</label>
           

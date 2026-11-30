@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LayoutDashboard, LogOut, ChevronDown, Settings } from "lucide-react";
 import { signOut } from "next-auth/react";
@@ -21,11 +21,20 @@ function dashboardPath(role?: string) {
 
 export default function UserMenu({ user }: { user: SessionUser }) {
   const [open, setOpen] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const dash = dashboardPath(user.role);
   const initial = (user.name ?? user.email ?? "?").charAt(0).toUpperCase();
   const roleLabel =
     user.role === "ADMIN" ? "Administrator" : user.role === "TEACHER" ? "Teacher" : "Student";
   const showSettings = user.role === "STUDENT" || user.role === "TEACHER";
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) {
+      setImgFailed(true);
+    }
+  }, [user.image]);
 
   return (
     <div className="relative">
@@ -35,9 +44,16 @@ export default function UserMenu({ user }: { user: SessionUser }) {
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        {user.image ? (
+        {user.image && !imgFailed ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={user.image} alt="" className="w-7 h-7 rounded-full object-cover" />
+          <img
+            ref={imgRef}
+            src={user.image}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="w-7 h-7 rounded-full object-cover"
+          />
         ) : (
           <span className="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">
             {initial}

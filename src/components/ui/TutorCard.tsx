@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Star, BadgeCheck, MapPin, Clock, Users, Wifi } from 'lucide-react';
 import { Tutor } from '@/types';
+import TutorAvatar from '@/components/ui/TutorAvatar';
 
 export default function TutorCard({ tutor }: { tutor: Tutor }) {
   const location = tutor.city ? `${tutor.city}, PK` : 'Pakistan';
@@ -14,10 +15,11 @@ export default function TutorCard({ tutor }: { tutor: Tutor }) {
         {/* Header row */}
         <div className="flex gap-4 mb-4">
           <div className="relative flex-shrink-0">
-            <img
-              src={tutor.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(tutor.name)}&background=random`}
-              alt={tutor.name}
-              className="w-16 h-16 rounded-2xl object-cover border-2 border-slate-100 shadow-sm"
+            <TutorAvatar
+              src={tutor.avatar}
+              name={tutor.name}
+              className="w-16 h-16 rounded-2xl border-2 border-slate-100 shadow-sm"
+              textClassName="text-lg"
             />
             {tutor.status === 'approved' && (
               <div className="absolute -bottom-1 -right-1 bg-success-green rounded-full p-0.5 shadow ring-2 ring-white">

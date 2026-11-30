@@ -5,6 +5,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireRole, requireUser } from "@/lib/auth-helpers";
 import { MIN_BIO_LENGTH } from "@/lib/teacher";
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_PHOTO_BYTES,
+  getBrokenImageUrlReason,
+} from "@/lib/avatars";
 
 export type ActionState = { error?: string; ok?: boolean };
 
@@ -45,6 +50,41 @@ export async function updateTeacherProfile(
     select: { id: true },
   });
 
+  const existingProfile = await prisma.teacherProfile.findUnique({
+    where: { userId: user.id },
+    select: { photoUrl: true },
+  });
+
+  const photoFile = formData.get("photo") as File | null;
+  const removePhoto = String(formData.get("removePhoto") ?? "") === "true";
+  const submittedPhotoUrl = parsed.data.photoUrl?.trim() || "";
+
+  let resolvedPhotoUrl: string | null | undefined;
+  if (photoFile && photoFile.size > 0) {
+    if (photoFile.size > MAX_PHOTO_BYTES) {
+      return { error: "Profile photo must be less than 2MB" };
+    }
+    const mimeType = (photoFile.type || "").toLowerCase();
+    if (!ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
+      return { error: "Please upload a JPG, PNG, WebP, GIF, or AVIF image" };
+    }
+    const buffer = Buffer.from(await photoFile.arrayBuffer());
+    resolvedPhotoUrl = `data:${mimeType};base64,${buffer.toString("base64")}`;
+  } else if (removePhoto) {
+    resolvedPhotoUrl = null;
+  } else if (submittedPhotoUrl) {
+    const brokenReason = getBrokenImageUrlReason(submittedPhotoUrl);
+    if (brokenReason) {
+      return { error: brokenReason };
+    }
+    resolvedPhotoUrl = submittedPhotoUrl;
+  } else if (existingProfile?.photoUrl?.startsWith("data:image/")) {
+    // Preserve existing uploaded photo when editing other profile fields.
+    resolvedPhotoUrl = existingProfile.photoUrl;
+  } else {
+    resolvedPhotoUrl = null;
+  }
+
   const base: {
     bio: string;
     qualifications: string;
@@ -62,7 +102,7 @@ export async function updateTeacherProfile(
     hourlyRate: parsed.data.hourlyRate,
     mode: parsed.data.mode,
     location: parsed.data.location || null,
-    photoUrl: parsed.data.photoUrl || null,
+    photoUrl: resolvedPhotoUrl,
     responseTime: parsed.data.responseTime || null,
   };
 
@@ -88,6 +128,8 @@ export async function updateTeacherProfile(
     create: { userId: user.id, ...base, subjects: { connect: subjectRefs } },
   });
 
+  revalidatePath("/");
+  revalidatePath("/search");
   revalidatePath("/teacher");
   revalidatePath("/teacher/profile");
   revalidatePath(`/tutors/${user.id}`);
